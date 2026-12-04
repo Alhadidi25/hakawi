@@ -1,0 +1,73 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null && request.auth.token.firebase.sign_in_provider == 'anonymous'; }
+    function isMember(data) { return signedIn() && request.auth.uid in data.members; }
+
+    // Queue reveals only an anonymous Firebase UID and availability, never profile details.
+    match /queue/{uid} {
+      allow get, list: if signedIn();
+      allow create, update: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['active', 'updatedAt'])
+        && request.resource.data.active is bool
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+
+    match /rooms/{roomId} {
+      allow get, list: if isMember(resource.data);
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['initiator', 'target', 'state', 'members', 'initiatorName', 'createdAt'])
+        && request.resource.data.initiator == request.auth.uid
+        && request.resource.data.target is string
+        && request.resource.data.target != request.auth.uid
+        && request.resource.data.members is list
+        && request.resource.data.members.size() == 2
+        && request.resource.data.members.hasAll([request.auth.uid, request.resource.data.target])
+        && request.resource.data.state == 'pending'
+        && request.resource.data.initiatorName is string
+        && request.resource.data.initiatorName.size() >= 2
+        && request.resource.data.initiatorName.size() <= 20
+        && request.resource.data.createdAt == request.time
+        && exists(/databases/$(database)/documents/queue/$(request.resource.data.target))
+        && get(/databases/$(database)/documents/queue/$(request.resource.data.target)).data.active == true;
+      allow update: if signedIn() && isMember(resource.data) && (
+        (resource.data.target == request.auth.uid
+          && resource.data.state == 'pending'
+          && request.resource.data.state in ['active', 'declined']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state', 'respondedAt', 'targetName'])
+          && request.resource.data.respondedAt == request.time
+          && (request.resource.data.state == 'declined' || (request.resource.data.targetName is string && request.resource.data.targetName.size() >= 2 && request.resource.data.targetName.size() <= 20)))
+        ||
+        (resource.data.state == 'active'
+          && request.resource.data.state == 'closed'
+          && request.resource.data.closedBy == request.auth.uid
+          && request.resource.data.closedAt == request.time
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state', 'closedBy', 'closedAt']))
+      );
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        function parentRoom() {
+          return get(/databases/$(database)/documents/rooms/$(roomId)).data;
+        }
+        allow get, list: if signedIn()
+          && request.auth.uid in parentRoom().members
+          && parentRoom().state == 'active';
+        allow create: if signedIn()
+          && request.auth.uid in parentRoom().members
+          && parentRoom().state == 'active'
+          && request.resource.data.keys().hasOnly(['sender', 'text', 'createdAt'])
+          && request.resource.data.sender == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 1000
+          && request.resource.data.createdAt == request.time;
+        allow update, delete: if false;
+      }
+    }
+
+    match /{document=**} { allow read, write: if false; }
+  }
+}
