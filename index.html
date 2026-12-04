@@ -27,12 +27,9 @@ input,select{width:100%;padding:13px 14px;border-radius:12px;border:1px solid va
 .btn{border:0;border-radius:14px;padding:14px;font:inherit;font-weight:700;background:var(--accent);color:#fff;cursor:pointer;width:100%;margin-top:22px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .btn.ghost{background:var(--surface);color:var(--text);border:1px solid var(--border);margin:0}
 .err{color:var(--danger);font-size:13px;min-height:18px;margin-top:10px}
-.terms{margin-top:8px;border:1px solid var(--border);border-radius:14px;background:var(--surface);overflow:hidden}
-.terms summary{padding:12px 14px;cursor:pointer;font-weight:700;color:var(--text);list-style-position:inside}
-.termsBody{max-height:190px;overflow-y:auto;padding:0 14px 12px;color:var(--muted);font-size:13px;line-height:1.7}
-.termsBody p{margin:7px 0}
-.consent{display:flex;align-items:flex-start;gap:10px;margin-top:12px;padding:10px 12px;border:1px solid var(--border);border-radius:12px;color:var(--text);font-size:14px;line-height:1.5;cursor:pointer}
-.consent input{width:20px;height:20px;min-width:20px;padding:0;margin:1px 0 0;accent-color:var(--accent)}
+.consent{display:flex;align-items:center;gap:7px;margin:7px 0 0;padding:0;border:0;color:var(--muted);font-size:12px;line-height:1.45;cursor:pointer}
+.consent input{width:16px;height:16px;min-width:16px;padding:0;margin:0;accent-color:var(--accent)}
+.consent a{color:var(--accent);font-weight:700;text-decoration:underline;text-underline-offset:2px}
 .top{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .brand{font-size:26px;font-weight:800;color:var(--accent);display:flex;align-items:center;gap:8px}
 .brand .i{width:30px;height:30px}
@@ -271,16 +268,7 @@ body.reg-on{background:#15132b}
   </div>
   <label>البلد</label>
   <select id="country"></select>
-  <details class="terms">
-    <summary>الشروط والأحكام والخصوصية</summary>
-    <div class="termsBody">
-      <p><b>استخدم حكاوي باحترام:</b> يُمنع التحرش أو التهديد أو نشر بيانات شخصية أو محتوى مخالف، كما يُمنع انتحال شخصية الآخرين.</p>
-      <p><b>مراجعة المحادثات والحظر:</b> عند إطلاق الدردشة الحقيقية، قد يطّلع مسؤولو السلامة المخوّلون على الرسائل عند الحاجة للتحقيق في بلاغ أو إساءة. وقد يقيّدون المحادثة أو يحظرون الحساب عند مخالفة الشروط. لذلك لا تعتبر محادثات الدردشة الحقيقية خاصة بالكامل، ولا ترسل كلمات مرور أو معلومات مالية أو بيانات حساسة.</p>
-      <p><b>تنبيه مهم عن النسخة الحالية:</b> الموقع ما زال تجريبيًا؛ المحادثات الحالية مع شخصيات وهمية، ولا تُرسل إلى مسؤولين ولا توجد مراجعة أو آلية حظر فعلية للمحادثات في هذه النسخة.</p>
-      <p>بالموافقة، تقر بأنك قرأت هذه الشروط وتوافق على الالتزام بها عند استخدام حكاوي.</p>
-    </div>
-  </details>
-  <label class="consent" for="termsAgree"><input id="termsAgree" type="checkbox"><span>قرأت الشروط والأحكام وأوافق عليها</span></label>
+  <div class="consent"><input id="termsAgree" type="checkbox" aria-label="أوافق على الشروط والأحكام"><span><label for="termsAgree" style="display:inline;margin:0;cursor:pointer">أوافق على</label> <a href="terms.html" target="_blank" rel="noopener">الشروط والأحكام والخصوصية</a></span></div>
   <div class="err" id="err"></div>
   <button class="btn" id="go">دخول</button>
   <p class="sub foot">نسخة تجريبية: المحادثات مع أشخاص وهميين</p>
