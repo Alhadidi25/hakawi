@@ -27,6 +27,12 @@ input,select{width:100%;padding:13px 14px;border-radius:12px;border:1px solid va
 .btn{border:0;border-radius:14px;padding:14px;font:inherit;font-weight:700;background:var(--accent);color:#fff;cursor:pointer;width:100%;margin-top:22px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .btn.ghost{background:var(--surface);color:var(--text);border:1px solid var(--border);margin:0}
 .err{color:var(--danger);font-size:13px;min-height:18px;margin-top:10px}
+.terms{margin-top:8px;border:1px solid var(--border);border-radius:14px;background:var(--surface);overflow:hidden}
+.terms summary{padding:12px 14px;cursor:pointer;font-weight:700;color:var(--text);list-style-position:inside}
+.termsBody{max-height:190px;overflow-y:auto;padding:0 14px 12px;color:var(--muted);font-size:13px;line-height:1.7}
+.termsBody p{margin:7px 0}
+.consent{display:flex;align-items:flex-start;gap:10px;margin-top:12px;padding:10px 12px;border:1px solid var(--border);border-radius:12px;color:var(--text);font-size:14px;line-height:1.5;cursor:pointer}
+.consent input{width:20px;height:20px;min-width:20px;padding:0;margin:1px 0 0;accent-color:var(--accent)}
 .top{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .brand{font-size:26px;font-weight:800;color:var(--accent);display:flex;align-items:center;gap:8px}
 .brand .i{width:30px;height:30px}
@@ -265,6 +271,16 @@ body.reg-on{background:#15132b}
   </div>
   <label>البلد</label>
   <select id="country"></select>
+  <details class="terms">
+    <summary>الشروط والأحكام والخصوصية</summary>
+    <div class="termsBody">
+      <p><b>استخدم حكاوي باحترام:</b> يُمنع التحرش أو التهديد أو نشر بيانات شخصية أو محتوى مخالف، كما يُمنع انتحال شخصية الآخرين.</p>
+      <p><b>مراجعة المحادثات والحظر:</b> عند إطلاق الدردشة الحقيقية، قد يطّلع مسؤولو السلامة المخوّلون على الرسائل عند الحاجة للتحقيق في بلاغ أو إساءة. وقد يقيّدون المحادثة أو يحظرون الحساب عند مخالفة الشروط. لذلك لا تعتبر محادثات الدردشة الحقيقية خاصة بالكامل، ولا ترسل كلمات مرور أو معلومات مالية أو بيانات حساسة.</p>
+      <p><b>تنبيه مهم عن النسخة الحالية:</b> الموقع ما زال تجريبيًا؛ المحادثات الحالية مع شخصيات وهمية، ولا تُرسل إلى مسؤولين ولا توجد مراجعة أو آلية حظر فعلية للمحادثات في هذه النسخة.</p>
+      <p>بالموافقة، تقر بأنك قرأت هذه الشروط وتوافق على الالتزام بها عند استخدام حكاوي.</p>
+    </div>
+  </details>
+  <label class="consent" for="termsAgree"><input id="termsAgree" type="checkbox"><span>قرأت الشروط والأحكام وأوافق عليها</span></label>
   <div class="err" id="err"></div>
   <button class="btn" id="go">دخول</button>
   <p class="sub foot">نسخة تجريبية: المحادثات مع أشخاص وهميين</p>
@@ -426,10 +442,11 @@ body.reg-on{background:#15132b}
   var countries=["السعودية","الإمارات","الكويت","قطر","البحرين","عُمان","اليمن","العراق","الأردن","سوريا","لبنان","فلسطين","مصر","السودان","ليبيا","تونس","الجزائر","المغرب","أخرى"];
   $('country').innerHTML='<option value="">اختر</option>'+countries.map(function(c){return '<option>'+c+'</option>'}).join('');
   var ACC=[['#ff8a00','#ffb347'],['#6c4cf5','#a78bfa'],['#e5484d','#ff9a9e'],['#0d9488','#5eead4'],['#16a34a','#86efac'],['#2563eb','#93c5fd'],['#db2777','#f9a8d4']];
+  var TERMS_VERSION='2026-12-05';
   var profile=null;
   try{var p0=localStorage.getItem('rc_profile');if(p0)profile=JSON.parse(p0)}catch(e){}
   function fixProfile(){profile.prefs=Object.assign({theme:'auto',accent:0,bg:0,sound:true},profile.prefs||{});profile.av=profile.av||0}
-  if(profile)fixProfile();
+  if(profile){fixProfile();$('name').value=profile.name||'';$('age').value=profile.age||'';$('gender').value=profile.gender||'';$('country').value=profile.country||''}
   function save(){try{localStorage.setItem('rc_profile',JSON.stringify(profile))}catch(e){}}
 
   var bots=[
@@ -531,14 +548,15 @@ body.reg-on{background:#15132b}
 
   $('go').onclick=function(){
     var n=$('name').value.trim(),a=parseInt($('age').value,10),g=$('gender').value,c=$('country').value;
+    if(!$('termsAgree').checked){$('err').textContent='افتح الشروط واقرأها، ثم ضع علامة الموافقة قبل الدخول';return}
     if(!n||!a||!g||!c){$('err').textContent='عبّ كل الخانات';return}
     if(a<13||a>99){$('err').textContent='العمر لازم يكون بين 13 و 99';return}
-    profile={name:n,age:a,gender:g,country:c,av:regAv};fixProfile();save();applyPrefs();
+    profile=Object.assign(profile||{},{name:n,age:a,gender:g,country:c,av:(profile&&profile.av)||regAv,termsAcceptedVersion:TERMS_VERSION,termsAcceptedAt:new Date().toISOString()});fixProfile();save();applyPrefs();
     $('err').textContent='';home();
   };
   $('logout').onclick=function(){
     try{localStorage.removeItem('rc_profile')}catch(e){}
-    profile=null;clearTimers();applyPrefs();drawReg();show('s-reg');
+    profile=null;$('termsAgree').checked=false;clearTimers();applyPrefs();drawReg();show('s-reg');
   };
   $('orb').onclick=function(){if(searching){home();return}startSearch()};
   $('setbtn').onclick=function(){home();drawSettings();show('s-set')};
@@ -874,7 +892,7 @@ body.reg-on{background:#15132b}
   /* ===== البداية ===== */
   applyPrefs();
   drawReg();
-  if(profile)home();else show('s-reg');
+  if(profile&&profile.termsAcceptedVersion===TERMS_VERSION)home();else show('s-reg');
 })();
 </script>
 </body>
