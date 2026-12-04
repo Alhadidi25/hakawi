@@ -1,10 +1,49 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signedIn() { return request.auth != null && request.auth.token.firebase.sign_in_provider == 'anonymous'; }
-    function isMember(data) { return signedIn() && request.auth.uid in data.members; }
+    function signedIn() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'anonymous';
+    }
+    function isMember(data) {
+      return signedIn() && request.auth.uid in data.members;
+    }
+    function validName(name) {
+      return name is string && name.size() >= 2 && name.size() <= 20;
+    }
+    function validConsentUpdate() {
+      let oldAccepted = resource.data.acceptedBy;
+      let newAccepted = request.resource.data.acceptedBy;
+      return resource.data.state == 'pending'
+        && newAccepted is list
+        && newAccepted.size() >= 1
+        && newAccepted.size() <= 2
+        && newAccepted.hasAll(oldAccepted)
+        && newAccepted.hasOnly(resource.data.members)
+        && request.auth.uid in newAccepted
+        && ((request.auth.uid in oldAccepted && newAccepted.size() == oldAccepted.size())
+          || (!(request.auth.uid in oldAccepted) && newAccepted.size() == oldAccepted.size() + 1))
+        && request.resource.data.state == (newAccepted.size() == 2 ? 'active' : 'pending')
+        && request.resource.data.respondedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['acceptedBy', 'state', 'respondedAt']);
+    }
+    function validDecline() {
+      return resource.data.state == 'pending'
+        && request.resource.data.state == 'declined'
+        && request.resource.data.declinedBy == request.auth.uid
+        && request.resource.data.respondedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['state', 'declinedBy', 'respondedAt']);
+    }
+    function validTargetName() {
+      return resource.data.state == 'pending'
+        && request.auth.uid == resource.data.target
+        && resource.data.targetName == ''
+        && validName(request.resource.data.targetName)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['targetName']);
+    }
 
-    // Queue reveals only an anonymous Firebase UID and availability, never profile details.
     match /queue/{uid} {
       allow get, list: if signedIn();
       allow create, update: if signedIn()
@@ -18,7 +57,10 @@ service cloud.firestore {
     match /rooms/{roomId} {
       allow get, list: if isMember(resource.data);
       allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['initiator', 'target', 'state', 'members', 'initiatorName', 'createdAt'])
+        && request.resource.data.keys().hasOnly([
+          'initiator', 'target', 'state', 'members', 'initiatorName',
+          'targetName', 'acceptedBy', 'createdAt'
+        ])
         && request.resource.data.initiator == request.auth.uid
         && request.resource.data.target is string
         && request.resource.data.target != request.auth.uid
@@ -26,21 +68,16 @@ service cloud.firestore {
         && request.resource.data.members.size() == 2
         && request.resource.data.members.hasAll([request.auth.uid, request.resource.data.target])
         && request.resource.data.state == 'pending'
-        && request.resource.data.initiatorName is string
-        && request.resource.data.initiatorName.size() >= 2
-        && request.resource.data.initiatorName.size() <= 20
+        && validName(request.resource.data.initiatorName)
+        && request.resource.data.targetName == ''
+        && request.resource.data.acceptedBy is list
+        && request.resource.data.acceptedBy.size() == 0
         && request.resource.data.createdAt == request.time
         && exists(/databases/$(database)/documents/queue/$(request.resource.data.target))
         && get(/databases/$(database)/documents/queue/$(request.resource.data.target)).data.active == true;
       allow update: if signedIn() && isMember(resource.data) && (
-        (resource.data.target == request.auth.uid
-          && resource.data.state == 'pending'
-          && request.resource.data.state in ['active', 'declined']
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state', 'respondedAt', 'targetName'])
-          && request.resource.data.respondedAt == request.time
-          && (request.resource.data.state == 'declined' || (request.resource.data.targetName is string && request.resource.data.targetName.size() >= 2 && request.resource.data.targetName.size() <= 20)))
-        ||
-        (resource.data.state == 'active'
+        validTargetName() || validConsentUpdate() || validDecline()
+        || (resource.data.state == 'active'
           && request.resource.data.state == 'closed'
           && request.resource.data.closedBy == request.auth.uid
           && request.resource.data.closedAt == request.time
