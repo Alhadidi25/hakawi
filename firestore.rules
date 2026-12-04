@@ -11,22 +11,26 @@ service cloud.firestore {
     function validName(name) {
       return name is string && name.size() >= 2 && name.size() <= 20;
     }
-    function validConsentUpdate() {
+    function validConsentMark() {
       let oldAccepted = resource.data.acceptedBy;
       let newAccepted = request.resource.data.acceptedBy;
+      let changed = newAccepted.diff(oldAccepted).affectedKeys();
       return resource.data.state == 'pending'
-        && newAccepted is list
-        && newAccepted.size() >= 1
-        && newAccepted.size() <= 2
-        && newAccepted.hasAll(oldAccepted)
-        && newAccepted.hasOnly(resource.data.members)
-        && request.auth.uid in newAccepted
-        && ((request.auth.uid in oldAccepted && newAccepted.size() == oldAccepted.size())
-          || (!(request.auth.uid in oldAccepted) && newAccepted.size() == oldAccepted.size() + 1))
-        && request.resource.data.state == (newAccepted.size() == 2 ? 'active' : 'pending')
-        && request.resource.data.respondedAt == request.time
-        && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['acceptedBy', 'state', 'respondedAt']);
+        && newAccepted is map
+        && newAccepted[request.auth.uid] == true
+        && changed.hasOnly([request.auth.uid])
+        && changed.hasAny([request.auth.uid])
+        && request.resource.data.state == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['acceptedBy']);
+    }
+    function validActivate() {
+      let accepted = resource.data.acceptedBy;
+      return resource.data.state == 'pending'
+        && accepted is map
+        && accepted[resource.data.initiator] == true
+        && accepted[resource.data.target] == true
+        && request.resource.data.state == 'active'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state']);
     }
     function validDecline() {
       return resource.data.state == 'pending'
@@ -70,13 +74,13 @@ service cloud.firestore {
         && request.resource.data.state == 'pending'
         && validName(request.resource.data.initiatorName)
         && request.resource.data.targetName == ''
-        && request.resource.data.acceptedBy is list
+        && request.resource.data.acceptedBy is map
         && request.resource.data.acceptedBy.size() == 0
         && request.resource.data.createdAt == request.time
         && exists(/databases/$(database)/documents/queue/$(request.resource.data.target))
         && get(/databases/$(database)/documents/queue/$(request.resource.data.target)).data.active == true;
       allow update: if signedIn() && isMember(resource.data) && (
-        validTargetName() || validConsentUpdate() || validDecline()
+        validTargetName() || validConsentMark() || validActivate() || validDecline()
         || (resource.data.state == 'active'
           && request.resource.data.state == 'closed'
           && request.resource.data.closedBy == request.auth.uid
