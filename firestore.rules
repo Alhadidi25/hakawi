@@ -48,6 +48,66 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['targetName']);
     }
 
+    match /users/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow list: if false;
+      allow create, update: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'age', 'gender', 'country', 'updatedAt'])
+        && validName(request.resource.data.name)
+        && request.resource.data.age is int
+        && request.resource.data.age >= 13
+        && request.resource.data.age <= 120
+        && request.resource.data.gender in ['female', 'male', 'other']
+        && request.resource.data.country is string
+        && request.resource.data.country.size() >= 2
+        && request.resource.data.country.size() <= 60
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+
+    match /friendships/{friendshipId} {
+      function isFriendMember() {
+        return signedIn() && request.auth.uid in resource.data.members;
+      }
+      allow get, list: if isFriendMember();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['members', 'names', 'requestedBy', 'status', 'createdAt'])
+        && request.resource.data.members is list
+        && request.resource.data.members.size() == 2
+        && request.resource.data.members[0] != request.resource.data.members[1]
+        && request.resource.data.members.hasAll([request.auth.uid])
+        && request.resource.data.requestedBy == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.names is map
+        && validName(request.resource.data.names[request.auth.uid])
+        && validName(request.resource.data.names[request.resource.data.members[0] == request.auth.uid ? request.resource.data.members[1] : request.resource.data.members[0]]);
+      allow update: if isFriendMember()
+        && resource.data.status == 'pending'
+        && request.auth.uid != resource.data.requestedBy
+        && ((request.resource.data.status == 'accepted'
+            && request.resource.data.acceptedAt == request.time
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'acceptedAt']))
+          || (request.resource.data.status == 'declined'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])));
+      allow delete: if false;
+      match /messages/{messageId} {
+        function friendship() { return get(/databases/$(database)/documents/friendships/$(friendshipId)).data; }
+        allow get, list: if signedIn() && request.auth.uid in friendship().members && friendship().status == 'accepted';
+        allow create: if signedIn()
+          && request.auth.uid in friendship().members
+          && friendship().status == 'accepted'
+          && request.resource.data.keys().hasOnly(['sender', 'text', 'createdAt'])
+          && request.resource.data.sender == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 1000
+          && request.resource.data.createdAt == request.time;
+        allow update, delete: if false;
+      }
+    }
+
     match /queue/{uid} {
       allow get, list: if signedIn();
       allow create, update: if signedIn()
