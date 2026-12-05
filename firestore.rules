@@ -70,7 +70,8 @@ service cloud.firestore {
       function isFriendMember() {
         return signedIn() && request.auth.uid in resource.data.members;
       }
-      allow get, list: if isFriendMember();
+      allow get: if signedIn() && (resource == null || request.auth.uid in resource.data.members);
+      allow list: if isFriendMember();
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['members', 'names', 'requestedBy', 'status', 'createdAt'])
         && request.resource.data.members is list
